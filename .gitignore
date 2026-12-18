@@ -1,0 +1,13 @@
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+
+# runtime files
+server.log
+server.err.log
+server.pid
+*.log

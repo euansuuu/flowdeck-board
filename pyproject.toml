@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flowdeck-board"
+version = "0.2.0"
+description = "FlowDeck task board - standalone local server + UI (stdlib only)"
+requires-python = ">=3.9"
+
+[project.scripts]
+fdboard = "flowdeck_board.__main__:main"
+
+[tool.setuptools]
+packages = ["flowdeck_board"]
+
+[tool.setuptools.package-data]
+flowdeck_board = ["static/*.html"]

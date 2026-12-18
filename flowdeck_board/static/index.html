@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlowDeck 任务看板</title>
+<style>
+  :root{
+    --bg:#faf9f5; --surface:#ffffff; --surface2:#f4f0e6;
+    --ink:#141413; --ink2:#3f3e3a; --muted:#7b7870; --line:#e6e1d5;
+    --accent:#d97757; --accent-dark:#b85a39; --accent-soft:#f7e9e1;
+    --green:#3f7d56; --green-soft:#e9f1ea;
+    --amber:#a9761f; --amber-soft:#fbf1da;
+    --red:#b23a2e; --red-soft:#f8e7e3;
+    --indigo:#4f56a3; --indigo-soft:#ecebf8;
+    --teal:#2a7068; --teal-soft:#e6f2ef;
+    --violet:#6a4a9a; --violet-soft:#f0eaf9;
+    --sans:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    --serif:"Iowan Old Style",Georgia,"Times New Roman","Songti SC",SimSun,serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.58 var(--sans)}
+  .wrap{max-width:1100px;margin:0 auto;padding:28px 18px 70px}
+
+  .hero{padding:22px 26px;border:1px solid var(--line);border-radius:18px;background:var(--surface);
+        box-shadow:0 1px 2px rgba(20,20,19,.04)}
+  .hero .tag{display:inline-block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+        color:var(--accent-dark);background:var(--accent-soft);padding:3px 10px;border-radius:999px;margin-bottom:10px}
+  .hero h1{margin:0 0 6px;font-family:var(--serif);font-weight:600;font-size:28px;letter-spacing:-.01em}
+  .hero p{margin:0;font-size:13px;color:var(--muted)}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  @media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+  .stat .n{font-family:var(--serif);font-size:26px;line-height:1.2}
+  .stat .l{font-size:12px;color:var(--muted)}
+
+  .toolbar{display:flex;gap:8px;margin:16px 0 8px;flex-wrap:wrap;align-items:center}
+  .toolbar input{flex:1;min-width:200px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;
+        font-size:13.5px;outline:none;background:var(--surface);color:var(--ink)}
+  .toolbar input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,119,87,.15)}
+  .toolbar select{padding:7px 8px;border:1px solid var(--line);border-radius:10px;font-size:13px;
+        background:var(--surface);color:var(--ink2);outline:none}
+  .psize{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted)}
+  .psize input{width:64px;padding:5px 6px;border:1px solid var(--line);border-radius:8px;font-size:13px;
+        background:var(--surface);color:var(--ink);outline:none;text-align:center}
+  .psize input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,119,87,.12)}
+  .toolbar button{padding:8px 16px;border:0;border-radius:10px;background:var(--ink);color:#fff;font-size:13.5px;cursor:pointer}
+  .toolbar button:hover{background:#2c2b29}
+  .toolbar .mini{padding:6px 10px;font-size:12px;background:var(--surface);color:var(--ink2);border:1px solid var(--line)}
+  .toolbar .mini:hover{border-color:var(--accent);color:var(--accent-dark);background:var(--surface)}
+
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}
+  .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;
+        font-size:12.5px;cursor:pointer;white-space:nowrap;color:var(--ink2)}
+  .chip:hover{border-color:var(--accent);color:var(--accent-dark)}
+  .chip.active{background:var(--ink);border-color:var(--ink);color:#fff}
+  .chip .c{opacity:.7;margin-left:4px;font-size:11px}
+  .chip.zero{opacity:.55}
+
+  .list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+  .row:last-child{border-bottom:none}
+  .row:hover{background:var(--surface2)}
+  .row .main{flex:1;min-width:0}
+  .rtitle{font-size:14px;font-weight:600;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+  .rsub{font-size:11.5px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .art{font-size:10.5px;background:var(--surface2);border-radius:5px;padding:0 5px;color:#5c5a53}
+  .go{color:#b8b4a8;font-size:18px;line-height:1}
+
+  .pill{display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .pill.s-queue{background:#f0ede4;color:#6c685e}
+  .pill.s-fd-task{background:var(--accent-soft);color:var(--accent-dark)}
+  .pill.s-gate1{background:var(--amber-soft);color:var(--amber)}
+  .pill.s-fd-review{background:var(--indigo-soft);color:var(--indigo)}
+  .pill.s-fd-execute{background:var(--teal-soft);color:var(--teal)}
+  .pill.s-fd-verify{background:var(--violet-soft);color:var(--violet)}
+  .pill.s-fd-done{background:var(--green-soft);color:var(--green)}
+  .pill.s-closed{background:var(--green-soft);color:var(--green);opacity:.75}
+
+  .loop{display:inline-block;font-size:11px;border-radius:999px;padding:1px 8px;
+        background:var(--amber-soft);color:var(--amber)}
+  .loop.warn{background:var(--red-soft);color:var(--red)}
+
+  .empty{padding:26px;text-align:center;color:var(--muted);font-size:13px}
+  .pager{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+  .pager button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:4px 10px;font-size:12.5px;cursor:pointer;color:var(--ink2)}
+  .pager button:hover{border-color:var(--accent);color:var(--accent-dark)}
+  .pager button:disabled{opacity:.4;cursor:default}
+  .wt{font-size:10.5px;background:var(--green-soft);color:var(--green);border-radius:5px;padding:0 5px}
+  .src{font-size:11.5px;color:var(--muted);margin-top:10px;word-break:break-all}
+  #err{display:none;margin-top:10px;background:var(--red-soft);border:1px solid #e6c3bc;color:var(--red);
+       border-radius:10px;padding:8px 12px;font-size:12.5px}
+
+  .overlay{position:fixed;inset:0;background:rgba(20,20,19,.35);z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
+  .overlay.show{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:min(620px,100%);background:var(--surface);z-index:40;
+          box-shadow:-16px 0 38px rgba(20,20,19,.14);transform:translateX(102%);
+          transition:transform .22s ease;display:flex;flex-direction:column}
+  .drawer.show{transform:translateX(0)}
+  .dhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .dtitle{font-family:var(--serif);font-size:17px;font-weight:600;word-break:break-all}
+  .x{border:0;background:var(--surface2);border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:14px;flex:0 0 auto;color:var(--ink2)}
+  .x:hover{background:#e9e3d6}
+  .dbody{padding:14px 18px 30px;overflow:auto;flex:1}
+  .dbody h4{font-size:11.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin:18px 0 6px;font-weight:600}
+  .dmeta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+  .stamp{font-size:11.5px;color:var(--muted)}
+
+  .curbox{border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:10px 14px;margin:6px 0 4px}
+  .curline{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12.5px;margin:2px 0}
+  .curtag{font-size:11px;background:var(--accent);color:#fff;border-radius:999px;padding:1px 9px}
+  .pbar{height:6px;border-radius:999px;background:#e8e1d2;margin:6px 0 4px;overflow:hidden}
+  .pfill{height:100%;background:var(--accent);border-radius:999px}
+
+  .steps{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:6px 0 4px}
+  .step{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0}
+  .step .mk{width:16px;text-align:center;font-size:12px;flex:0 0 auto}
+  .step .sd{margin-left:auto;font-size:11px;color:#a6a296;text-align:right}
+  .step.done .mk{color:var(--green)}
+  .step.cur{font-weight:700}
+  .step.cur .mk{color:var(--accent)}
+  .step.todo{color:#a6a296}
+  .step .cn{font-size:11px;color:#a6a296;font-weight:400;margin-left:6px}
+
+  .actions{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+  .btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 10px;
+       font-size:12px;cursor:pointer;color:var(--ink2)}
+  .btn:hover{border-color:var(--accent);color:var(--accent-dark)}
+  .btn.ok{background:var(--green-soft);border-color:#bcd6c4;color:var(--green)}
+  .btn.warn{background:var(--amber-soft);border-color:#e6d09c;color:var(--amber)}
+  .btn.ghost{background:var(--surface)}
+
+  .sendbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 4px;background:var(--surface)}
+  .sendbox textarea{width:100%;min-height:54px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;
+        font:13px/1.45 var(--sans);resize:vertical;outline:none;background:var(--surface);color:var(--ink)}
+  .sendbox textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,119,87,.12)}
+  .sendbox .qbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .sendbox .sendrow{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+  .sendbox .sendrow .btn{background:var(--accent);border-color:var(--accent);color:#fff}
+  .sendbox .sendrow .btn:hover{background:var(--accent-dark);color:#fff}
+
+  .hist{border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:4px}
+  .hline{display:flex;gap:10px;align-items:center;font-size:12px}
+
+  details.fdet{border:1px solid var(--line);border-radius:10px;margin:6px 0;overflow:hidden;background:var(--surface)}
+  details.fdet summary{cursor:pointer;padding:7px 10px;font-size:12.5px;font-weight:600;background:var(--surface2);color:var(--ink2)}
+  details.fdet pre{margin:0;padding:10px 12px;font:12px/1.55 "Cascadia Mono",Consolas,monospace;
+       white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;background:var(--surface);color:var(--ink)}
+  pre.cpre{margin:0;padding:10px 12px;font:11.5px/1.5 "Cascadia Mono",Consolas,monospace;
+       background:#1f1e1c;color:#e9e4d9;border-radius:10px;overflow:auto;max-height:220px}
+  footer{margin-top:30px;text-align:center;font-size:11.5px;color:#a6a296}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="tag">FlowDeck Board · 独立运行</div>
+    <h1>任务看板</h1>
+    <p>任务列表 · 阶段进度 · 门禁确认 · 产物预览 · 历史轨迹。数据来自 ~/.fd-plan 与 workspace/，零依赖本地运行。</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="n" id="stat-total">–</div><div class="l">任务总数</div></div>
+    <div class="stat"><div class="n" id="stat-gate" style="color:var(--amber)">–</div><div class="l">🚧 等你确认（门禁 1）</div></div>
+    <div class="stat"><div class="n" id="stat-run">–</div><div class="l">进行中</div></div>
+    <div class="stat"><div class="n" id="stat-loop" style="color:var(--red)">–</div><div class="l">↺ 回路累计次数</div></div>
+  </div>
+
+  <div class="toolbar">
+    <input id="q" placeholder="关键字：标题 / id / 产物 / worktree…" oninput="query=this.value.trim().toLowerCase(); page=1; renderList()">
+    <input id="wt" placeholder="按 worktree 检索（路径包含…）" oninput="wtQuery=this.value.trim().toLowerCase(); page=1; renderList()">
+    <select id="wtmode" onchange="wtMode=this.value; page=1; renderList()">
+      <option value="all">worktree：全部</option>
+      <option value="has">有 worktree</option>
+      <option value="none">无 worktree</option>
+    </select>
+    <label class="psize">每页
+      <input id="psize" type="number" min="1" max="500" step="1" value="10" onchange="setPageSize(this.value)">
+      条
+    </label>
+    <button onclick="addNew()">＋ 新任务</button>
+    <button class="mini" onclick="load()">刷新</button>
+    <button class="mini" onclick="resetOverrides()">清空手工覆盖</button>
+  </div>
+
+  <div class="chips" id="chips"></div>
+  <div id="err"></div>
+  <div class="list" id="list"></div>
+  <div class="pager" id="pager"></div>
+  <div class="src" id="src">加载中…</div>
+
+  <footer>FlowDeck Board · 独立运行 · stdlib only · 每 3 秒自动刷新</footer>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeDetail()"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true">
+  <div class="dhead">
+    <div class="dtitle" id="d-title"></div>
+    <button class="x" onclick="closeDetail()" title="关闭">✕</button>
+  </div>
+  <div class="dbody" id="d-body"></div>
+</aside>
+
+<script>
+var tasks = [];
+var src = {fdPlan:"", workspace:""};
+var filter = "all";
+var query = "";
+var wtQuery = "";
+var wtMode = "all";
+var page = 1;
+var pageSize = (function(){
+  try { var v = parseInt(localStorage.getItem("fdb_pageSize"), 10); return (v > 0 && v <= 500) ? v : 10; } catch(e){ return 10; }
+})();
+function setPageSize(v){
+  var n = parseInt(v, 10);
+  if(!n || n < 1) n = 10;
+  if(n > 500) n = 500;
+  pageSize = n;
+  try { localStorage.setItem("fdb_pageSize", String(pageSize)); } catch(e){}
+  page = 1;
+  renderList();
+}
+var currentId = null;
+var detailSig = "";
+
+var STAGE_SEQ = ["queue","fd-task","gate1","fd-review","fd-execute","fd-verify","fd-done"];
+var STAGE_LABEL = {
+  "queue":"待分诊", "fd-task":"① fd-task", "gate1":"🚧 门禁 1",
+  "fd-review":"② fd-review", "fd-execute":"③ fd-execute",
+  "fd-verify":"④ fd-verify", "fd-done":"⑤ fd-done", "closed":"已归档"
+};
+var STAGE_HINT = {
+  "queue":"新需求", "fd-task":"澄清 · 分诊 · plan.md", "gate1":"你读 plan.md → CONFIRM",
+  "fd-review":"@reviewer 独立审计", "fd-execute":"worktree 实现 + 自测",
+  "fd-verify":"@tester + @reviewer", "fd-done":"report.md · 合并 · 清理"
+};
+var STAGE_CN = {
+  "queue":"待分诊", "fd-task":"需求澄清与计划", "gate1":"人工确认（门禁 1）",
+  "fd-review":"设计评审", "fd-execute":"开发实现",
+  "fd-verify":"验证测试", "fd-done":"交付归档", "closed":"已归档"
+};
+var FROM_LABEL = {workspace:"workspace 产物", checkpoint:"checkpoint.json", override:"页面覆盖"};
+
+var CHIPS = [
+  ["all","全部"], ["queue","待分诊"], ["fd-task","① 需求澄清与计划"], ["gate1","🚧 人工确认（门禁 1）"],
+  ["fd-review","② 设计评审"], ["fd-execute","③ 开发实现"], ["fd-verify","④ 验证测试"], ["fd-done","⑤ 交付归档"]
+];
+
+function $(id){ return document.getElementById(id); }
+function el(tag, cls, txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; }
+function fmtTime(ts){
+  if(!ts) return "";
+  var d=new Date(ts), p=function(n){return String(n).padStart(2,"0");};
+  return p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
+}
+function showErr(msg){
+  var e=$("err");
+  if(!msg){ e.style.display="none"; e.textContent=""; return; }
+  e.style.display="block"; e.textContent=msg;
+}
+function pill(stage){
+  if(stage === "closed") return el("span","pill s-closed","已归档");
+  return el("span","pill s-"+stage, (STAGE_LABEL[stage] || stage) + " · " + (STAGE_CN[stage] || ""));
+}
+
+function inFilter(t){
+  if(filter === "all") return true;
+  if(filter === "fd-done") return t.stage === "fd-done" || t.stage === "closed";
+  return t.stage === filter;
+}
+function matches(t){
+  if(!inFilter(t)) return false;
+  if(query){
+    var hay = ((t.title||"") + " " + (t.id||"") + " " + ((t.artifacts||[]).join(" ")) + " " + ((t.worktrees||[]).join(" "))).toLowerCase();
+    if(hay.indexOf(query) < 0) return false;
+  }
+  var wts = t.worktrees || [];
+  if(wtMode === "has" && !wts.length) return false;
+  if(wtMode === "none" && wts.length) return false;
+  if(wtQuery){
+    var whay = (wts.join(" ") + " " + (t.id||"")).toLowerCase();
+    if(whay.indexOf(wtQuery) < 0) return false;
+  }
+  return true;
+}
+function countOf(f){
+  return tasks.filter(function(t){
+    if(f === "all") return true;
+    if(f === "fd-done") return t.stage === "fd-done" || t.stage === "closed";
+    return t.stage === f;
+  }).length;
+}
+
+async function load(){
+  try{
+    var r = await fetch("/api/state", {cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    var d = await r.json();
+    tasks = d.tasks || [];
+    src = d.sources || src;
+    showErr("");
+    render();
+    if(currentId){
+      var ct = tasks.find(function(x){ return x.id === currentId; });
+      var sg = ct ? ((ct.stage||"") + "|" + (ct.loop||0) + "|" + (ct.updated||0)) : "";
+      if(sg && sg !== detailSig){ detailSig = sg; refreshDetail(currentId); }
+    }
+  }catch(e){
+    showErr("加载失败：" + e.message + "　（确认 board_server.py 还在运行）");
+  }
+}
+
+async function advance(id, stage, loop){
+  try{
+    var r = await fetch("/api/advance", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({id:id, stage:stage, loop:loop||0})});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    await load();
+  }catch(e){ showErr("写入失败：" + e.message); }
+}
+
+async function addNew(){
+  var title = prompt("新需求标题：");
+  if(!title) return;
+  title = title.trim();
+  if(!title) return;
+  try{
+    var r = await fetch("/api/task", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({title:title})});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    await load();
+  }catch(e){ showErr("创建失败：" + e.message); }
+}
+
+async function resetOverrides(){
+  if(!confirm("清空页面上的手工覆盖（board_state.json），回到按文件推导的状态？")) return;
+  try{ await fetch("/api/reset", {method:"POST"}); await load(); }
+  catch(e){ showErr("重置失败：" + e.message); }
+}
+
+function renderChips(){
+  var box = $("chips");
+  box.innerHTML = "";
+  CHIPS.forEach(function(pair){
+    var f = pair[0], label = pair[1];
+    var c = el("button","chip" + (filter===f ? " active":"") + (countOf(f) === 0 ? " zero":""), "");
+    c.appendChild(document.createTextNode(label));
+    c.appendChild(el("span","c", String(countOf(f))));
+    c.onclick = function(){ filter = f; page = 1; renderChips(); renderList(); };
+    box.appendChild(c);
+  });
+}
+
+function renderRow(t){
+  var row = el("div","row");
+  var main = el("div","main");
+
+  main.appendChild(el("div","rtitle", t.title));
+
+  var sub = el("div","rsub");
+  sub.appendChild(el("span", null, "from " + (t.stageFrom || "")));
+  sub.appendChild(el("span", null, "更新 " + fmtTime(t.updated)));
+  (t.artifacts||[]).forEach(function(a){ sub.appendChild(el("span","art", a)); });
+  (t.worktrees||[]).forEach(function(w){
+    var nm = String(w).split("/").pop();
+    sub.appendChild(el("span","wt", "🌿 " + nm));
+  });
+  if((t.loop||0) > 0){
+    sub.appendChild(el("span","loop" + ((t.loop||0)>=2 ? " warn":""), "↺ 回路 " + t.loop + "/2"));
+  }
+  main.appendChild(sub);
+  row.appendChild(main);
+  row.appendChild(pill(t.stage));
+  row.appendChild(el("span","go","›"));
+
+  row.onclick = function(){ openDetail(t.id); };
+  return row;
+}
+
+function chipLabel(f){
+  for(var i = 0; i < CHIPS.length; i++){ if(CHIPS[i][0] === f) return CHIPS[i][1]; }
+  return f;
+}
+
+function renderPager(total, pages){
+  var p = $("pager");
+  if(!p) return;
+  p.innerHTML = "";
+  var prev = el("button", null, "‹ 上一页");
+  prev.disabled = (page <= 1);
+  prev.onclick = function(){ if(page > 1){ page--; renderList(); } };
+  var next = el("button", null, "下一页 ›");
+  next.disabled = (page >= pages);
+  next.onclick = function(){ if(page < pages){ page++; renderList(); } };
+  p.appendChild(prev);
+  p.appendChild(el("span", null, "第 " + page + " / " + pages + " 页 · 共 " + total + " 条"));
+  p.appendChild(next);
+}
+
+function renderList(){
+  var list = $("list");
+  list.innerHTML = "";
+  var items = tasks.filter(matches);
+  items.sort(function(a,b){ return (b.updated||0) - (a.updated||0); });
+
+  var total = items.length;
+  var pages = Math.max(1, Math.ceil(total / pageSize));
+  if(page > pages) page = pages;
+  if(page < 1) page = 1;
+
+  if(!total){
+    var msg = "没有匹配的任务";
+    if(filter !== "all" && !query && !wtQuery && wtMode === "all"){
+      msg = "「" + chipLabel(filter) + "」当前没有任务 —— 阶段来自 checkpoint.current_command 与 workspace 产物；已完成的任务不会回显为中间阶段。";
+    }
+    list.appendChild(el("div","empty", msg));
+    renderPager(0, 1);
+    return;
+  }
+  items.slice((page - 1) * pageSize, page * pageSize).forEach(function(t){ list.appendChild(renderRow(t)); });
+  renderPager(total, pages);
+}
+
+function render(){
+  var gate = tasks.filter(function(t){return t.stage==="gate1";}).length;
+  var run  = tasks.filter(function(t){return ["fd-task","fd-review","fd-execute","fd-verify"].indexOf(t.stage)>=0;}).length;
+  var loops = tasks.reduce(function(s,t){ return s + (t.loop||0); }, 0);
+  $("stat-total").textContent = tasks.length;
+  $("stat-gate").textContent  = gate;
+  $("stat-run").textContent   = run;
+  $("stat-loop").textContent  = loops;
+
+  $("src").textContent = "数据源  " + (src.fdPlan||"") + "  |  " + (src.workspace||"") + (src.session ? "  |  会话 " + src.session : "  |  会话未绑定（未设 OPENCODE_SESSION_ID）：看板可用，发送指令不可用");
+  renderChips();
+  renderList();
+}
+
+/* ----------------------------- detail drawer ---------------------------- */
+function buildProgress(t){
+  var box = el("div","curbox");
+  var total = STAGE_SEQ.length;
+  var idx = t.stage === "closed" ? total : STAGE_SEQ.indexOf(t.stage);
+  if(idx < 0) idx = 0;
+
+  if(t.stage === "closed"){
+    var l0 = el("div","curline");
+    l0.appendChild(el("span","curtag","已完成"));
+    l0.appendChild(el("b", null, "全部 " + total + " 个节点走完（已交付）"));
+    box.appendChild(l0);
+    var bar0 = el("div","pbar"); var f0 = el("div","pfill"); f0.style.width = "100%"; bar0.appendChild(f0); box.appendChild(bar0);
+    return box;
+  }
+
+  var line = el("div","curline");
+  line.appendChild(el("span","curtag","当前节点"));
+  line.appendChild(el("b", null, (STAGE_LABEL[t.stage] || t.stage) + " · " + (STAGE_CN[t.stage] || "")));
+  line.appendChild(el("span","stamp","第 " + (idx + 1) + " / " + total + " 个节点"));
+  box.appendChild(line);
+
+  var doneCount = idx;
+  var pct = Math.round((doneCount / total) * 100);
+  var bar = el("div","pbar"); var fill = el("div","pfill"); fill.style.width = pct + "%"; bar.appendChild(fill);
+  box.appendChild(bar);
+
+  var remaining = STAGE_SEQ.slice(idx);
+  var line2 = el("div","curline");
+  if(remaining.length){
+    line2.appendChild(el("span","stamp","已完成 " + doneCount + " / " + total + " 个节点（" + pct + "%），还剩 " + remaining.length + " 个："));
+    remaining.forEach(function(k, i){
+      var tx = (STAGE_LABEL[k]||k) + " " + (STAGE_CN[k]||"");
+      if(i === 0) tx += "（当前）";
+      line2.appendChild(el("span","stamp", tx));
+    });
+  } else {
+    line2.appendChild(el("span","stamp","全部完成"));
+  }
+  box.appendChild(line2);
+  return box;
+}
+
+function buildSteps(t){
+  var idx = STAGE_SEQ.indexOf(t.stage);
+  if(t.stage === "closed") idx = STAGE_SEQ.length;
+  var box = el("div","steps");
+  STAGE_SEQ.forEach(function(k, i){
+    var st = i < idx ? "done" : (i === idx ? "cur" : "todo");
+    var row = el("div","step " + st);
+    row.appendChild(el("span","mk", st === "done" ? "✓" : (st === "cur" ? "▶" : "○")));
+    var lab = el("span", null, STAGE_LABEL[k] || k);
+    lab.appendChild(el("span","cn", STAGE_CN[k] || ""));
+    row.appendChild(lab);
+    row.appendChild(el("span","sd", STAGE_HINT[k] || ""));
+    box.appendChild(row);
+  });
+  return box;
+}
+
+function buildActions(t){
+  var act = el("div","actions");
+  if(t.stage === "gate1"){
+    var ok = el("button","btn ok","✅ CONFIRM → fd-review");
+    ok.onclick = function(){ advance(t.id, "fd-review", t.loop||0); };
+    var no = el("button","btn ghost","↩ 驳回 → fd-task");
+    no.onclick = function(){ advance(t.id, "fd-task", t.loop||0); };
+    act.appendChild(ok); act.appendChild(no);
+  } else if(t.stage === "fd-verify"){
+    var okd = el("button","btn ok","✅ 通过 → fd-done");
+    okd.onclick = function(){ advance(t.id, "fd-done", t.loop||0); };
+    var impl = el("button","btn warn","↺ 实现问题 → fd-execute");
+    impl.onclick = function(){ advance(t.id, "fd-execute", (t.loop||0)+1); };
+    var des = el("button","btn warn","↺ 设计问题 → fd-task");
+    des.onclick = function(){ advance(t.id, "fd-task", (t.loop||0)+1); };
+    act.appendChild(okd); act.appendChild(impl); act.appendChild(des);
+  } else if(t.stage === "fd-done"){
+    var done = el("button","btn","✓ 已合并 / 清理");
+    done.onclick = function(){ advance(t.id, "closed", t.loop||0); };
+    act.appendChild(done);
+  } else if(t.stage === "queue"){
+    var b1 = el("button","btn","开始 fd-task");
+    b1.onclick = function(){ advance(t.id, "fd-task", t.loop||0); };
+    act.appendChild(b1);
+  } else if(t.stage === "fd-task"){
+    var b2 = el("button","btn","出 plan → 门禁 1");
+    b2.onclick = function(){ advance(t.id, "gate1", t.loop||0); };
+    act.appendChild(b2);
+  } else if(t.stage === "fd-review"){
+    var b3 = el("button","btn","通过 → fd-execute");
+    b3.onclick = function(){ advance(t.id, "fd-execute", t.loop||0); };
+    act.appendChild(b3);
+  } else if(t.stage === "fd-execute"){
+    var b4 = el("button","btn","冻结 → fd-verify");
+    b4.onclick = function(){ advance(t.id, "fd-verify", t.loop||0); };
+    act.appendChild(b4);
+  }
+  return act;
+}
+
+function quickCommands(t){
+  var ti = t.title;
+  var q = [];
+  if(t.stage === "queue") q.push({l:"▶ 开始 fd-task", v:'对任务 "' + ti + '" 执行 fd-task'});
+  if(t.stage === "fd-task") q.push({l:"▶ 继续 fd-task（出 plan）", v:'对任务 "' + ti + '" 执行 fd-task，产出 plan.md'});
+  if(t.stage === "gate1"){
+    q.push({l:"✅ CONFIRM 设计", v:'CONFIRM：任务 "' + ti + '" 的设计版本确认通过，继续 fd-review'});
+    q.push({l:"↩ 驳回设计", v:'驳回：任务 "' + ti + '" 的设计需要修改，退回 fd-task'});
+  }
+  if(t.stage === "fd-review") q.push({l:"▶ 跑 fd-review", v:'对任务 "' + ti + '" 执行 fd-review'});
+  if(t.stage === "fd-execute") q.push({l:"▶ 跑 fd-execute", v:'对任务 "' + ti + '" 执行 fd-execute'});
+  if(t.stage === "fd-verify"){
+    q.push({l:"▶ 跑 fd-verify", v:'对任务 "' + ti + '" 执行 fd-verify'});
+    q.push({l:"✅ 验收通过 → fd-done", v:'任务 "' + ti + '" 验收通过，进入 fd-done'});
+    q.push({l:"↺ 实现问题 → fd-execute", v:'任务 "' + ti + '" 验收发现实现问题，回到 fd-execute'});
+  }
+  if(t.stage === "fd-done") q.push({l:"▶ fd-done 收尾", v:'对任务 "' + ti + '" 执行 fd-done（交付报告 + 合并 + 清理）'});
+  return q;
+}
+
+async function sendMsg(){
+  var ta = $("sendtext");
+  if(!ta) return;
+  var text = ta.value.trim();
+  if(!text) return;
+  try{
+    var r = await fetch("/api/send", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({text:text, task_id: currentId || ""})});
+    var j = await r.json();
+    if(!j.ok) throw new Error(j.error || ("HTTP " + r.status));
+    ta.value = "";
+    showErr("");
+    var st = document.createElement("div"); st.className = "stamp";
+    st.textContent = "已发送 " + new Date().toLocaleTimeString();
+    ta.parentNode.appendChild(st);
+  }catch(e){ showErr("发送失败：" + e.message); }
+}
+
+function renderDetailBody(t, d){
+  var body = $("d-body");
+  body.innerHTML = "";
+
+  var meta = el("div","dmeta");
+  meta.appendChild(pill(t.stage));
+  meta.appendChild(el("span","stamp","来源 " + (FROM_LABEL[t.stageFrom] || t.stageFrom || "")));
+  meta.appendChild(el("span","stamp","更新 " + fmtTime(t.updated)));
+  body.appendChild(meta);
+
+  if((t.worktrees||[]).length){
+    var wtl = el("div","curline");
+    wtl.appendChild(el("span","stamp","worktree：" + t.worktrees.join(" · ")));
+    body.appendChild(wtl);
+  }
+
+  if((t.loop||0) > 0){
+    body.appendChild(el("span","loop" + ((t.loop||0)>=2 ? " warn":""), "↺ 回路 " + t.loop + "/2" + ((t.loop||0)>=2 ? "（已到上限，该人工裁决）" : "")));
+  }
+
+  body.appendChild(el("h4", null, "进度"));
+  body.appendChild(buildProgress(t));
+  body.appendChild(el("h4", null, "执行阶段"));
+  body.appendChild(buildSteps(t));
+
+  body.appendChild(el("h4", null, "⚡ 操作：发给 orchestrator（等价于在终端敲这条指令）"));
+  var sb = el("div","sendbox");
+  var ta = el("textarea");
+  ta.id = "sendtext";
+  ta.placeholder = "给 orchestrator 发消息（可修改后再发送）";
+  sb.appendChild(ta);
+  var qb = el("div","qbtns");
+  quickCommands(t).forEach(function(q){
+    var b = el("button","btn", q.l);
+    b.onclick = function(){ var x = $("sendtext"); if(x){ x.value = q.v; x.focus(); } };
+    qb.appendChild(b);
+  });
+  sb.appendChild(qb);
+  var sr = el("div","sendrow");
+  var sbtn = el("button","btn", "发送 → orchestrator 会话");
+  sbtn.onclick = function(){ sendMsg(); };
+  sr.appendChild(sbtn);
+  sr.appendChild(el("span","stamp","发送后由当前会话执行（等价于终端输入），本页不会立刻变化"));
+  sb.appendChild(sr);
+  body.appendChild(sb);
+
+  body.appendChild(el("h4", null, "看板标记（仅写 board_state.json，不驱动流程）"));
+  body.appendChild(buildActions(t));
+
+  var files = (d && d.files) || {};
+  var names = Object.keys(files);
+  if(names.length){
+    body.appendChild(el("h4", null, "产物文件（预览前 6000 字符）"));
+    names.forEach(function(n){
+      var det = el("details","fdet");
+      det.appendChild(el("summary", null, n + "  ·  " + files[n].length + " 字符"));
+      det.appendChild(el("pre", null, files[n]));
+      body.appendChild(det);
+    });
+  } else if(d && !names.length){
+    body.appendChild(el("h4", null, "产物文件"));
+    body.appendChild(el("div","stamp", "workspace 下没有 task.md / plan.md / report.md"));
+  }
+
+  if(d && d.checkpoint){
+    body.appendChild(el("h4", null, "checkpoint.json"));
+    body.appendChild(el("pre","cpre", JSON.stringify(d.checkpoint, null, 2)));
+  }
+
+  if(d && d.history && d.history.length){
+    body.appendChild(el("h4", null, "历史轨迹"));
+    var hb = el("div","hist");
+    d.history.slice(-40).forEach(function(h){
+      var row = el("div","hline");
+      row.appendChild(el("span","stamp", fmtTime(h.at)));
+      row.appendChild(el("span", null, (STAGE_CN[h.from] || h.from || "?") + "  →  " + (STAGE_CN[h.to] || h.to || "?")));
+      hb.appendChild(row);
+    });
+    body.appendChild(hb);
+  }
+}
+
+async function refreshDetail(id){
+  try{
+    var r = await fetch("/api/task?id=" + encodeURIComponent(id), {cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    var d = await r.json();
+    if(currentId === id){
+      detailSig = (d.task.stage || "") + "|" + (d.task.loop||0) + "|" + (d.task.updated||0);
+      renderDetailBody(d.task, d);
+    }
+  }catch(e){ showErr("读取详情失败：" + e.message); }
+}
+
+function openDetail(id){
+  currentId = id;
+  detailSig = "";
+  var t = tasks.find(function(x){ return x.id === id; });
+  if(!t) return;
+  $("d-title").textContent = t.title;
+  renderDetailBody(t, null);          // 先画基本框架
+  $("drawer").classList.add("show");
+  $("overlay").classList.add("show");
+  if(location.hash !== "#task=" + encodeURIComponent(id)){
+    history.replaceState(null, "", "#task=" + encodeURIComponent(id));
+  }
+  refreshDetail(id);
+}
+
+function closeDetail(){
+  currentId = null;
+  $("drawer").classList.remove("show");
+  $("overlay").classList.remove("show");
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
+document.addEventListener("keydown", function(e){ if(e.key === "Escape") closeDetail(); });
+
+(function(){
+  var elp = document.getElementById("psize");
+  if(elp) elp.value = pageSize;
+})();
+
+load().then(function(){
+  var m = /^#task=(.+)$/.exec(location.hash || "");
+  if(m) openDetail(decodeURIComponent(m[1]));
+});
+setInterval(load, 3000);
+</script>
+</body>
+</html>
